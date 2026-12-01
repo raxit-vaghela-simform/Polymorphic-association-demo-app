@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymorphic Slides</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .viewport { flex: 1; display: grid; place-items: center; overflow: hidden; }
+  /* 1280x720 stage scaled to fit the window */
+  .stage { width: 1280px; height: 720px; position: relative; transform-origin: center; flex: none; }
+  .slide {
+    position: absolute; inset: 0; padding: 64px 80px; display: none; flex-direction: column;
+    background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); border: 1px solid var(--line);
+  }
+  .slide.active { display: flex; animation: in .25s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  .kicker { font: 700 13px/1 var(--f-body); letter-spacing: .12em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .slide h2 { font-size: 44px; line-height: 1.12; font-weight: 800; margin-bottom: 28px; }
+  .slide h1 { font-size: 68px; line-height: 1.05; font-weight: 800; }
+  .lead { font-size: 24px; color: var(--muted); max-width: 900px; line-height: 1.45; margin: 0; }
+  .big { font-size: 30px; line-height: 1.4; max-width: 1000px; margin: 0 0 28px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; min-height: 0; }
+  ul.points { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  ul.points li { font-size: 21px; line-height: 1.4; padding-left: 30px; position: relative; }
+  ul.points li::before { content: "•"; position: absolute; left: 6px; color: var(--accent); font-weight: 800; }
+  ul.points.pro li::before { content: "✓"; color: var(--ok); }
+  ul.points.con li::before { content: "✗"; color: var(--err); }
+  ul.points small { display: block; color: var(--muted); font-size: 16px; }
+  pre.code {
+    background: var(--code-bg); color: var(--code-ink); border-radius: 14px; padding: 22px 26px; margin: 0;
+    font: 500 17px/1.6 var(--f-mono); overflow: hidden;
+  }
+  .code .dim { color: var(--code-dim); } .code .hl { background: #d6334d33; border-radius: 4px; padding: 0 3px; }
+  .code .ok { background: #12805c40; border-radius: 4px; padding: 0 3px; }
+  table.data { border-collapse: collapse; font-size: 20px; width: 100%; }
+  table.data th { text-align: left; font-size: 14px; color: var(--muted); padding: 10px 14px; border-bottom: 2px solid var(--line); }
+  table.data td { padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  table.data .chip { font-size: 16px; }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 14px 18px; border-radius: 0 10px 10px 0; font-size: 19px; margin-top: 22px; }
+  .callout.warn { border-color: var(--err); background: var(--err-bg); }
+  .demo-link {
+    display: inline-flex; align-items: center; gap: 6px; font: 600 15px var(--f-body); padding: 6px 12px; border-radius: 8px;
+    background: var(--accent-bg); color: var(--accent); text-decoration: none; margin: 4px 6px 0 0;
+  }
+  .parents { display: flex; gap: 18px; justify-content: center; margin: 10px 0 0; }
+  .pbox { padding: 18px 26px; border-radius: 14px; font: 700 22px var(--f-head); text-align: center; min-width: 190px; }
+  .pbox.product { background: var(--product-bg); color: var(--product-ink); }
+  .pbox.post { background: var(--post-bg); color: var(--post-ink); }
+  .pbox.video { background: var(--video-bg); color: var(--video-ink); }
+  .pbox.comments { background: var(--soft); color: var(--ink); border: 2px dashed var(--faint); }
+  .arrows { text-align: center; font-size: 40px; color: var(--faint); line-height: 1.2; }
+  .scale { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-radius: 16px; overflow: hidden; flex: 1; }
+  .scale > div { padding: 28px 32px; }
+  .scale h3 { font-size: 24px; margin-bottom: 14px; }
+  .scale .gain { background: var(--ok-bg); } .scale .gain h3 { color: var(--ok); }
+  .scale .give { background: var(--err-bg); } .scale .give h3 { color: var(--err); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .box { border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; }
+  .box h3 { font-size: 22px; margin-bottom: 12px; }
+  /* Points with a short read-aloud explanation under each one */
+  ul.points.explained { gap: 16px; }
+  ul.points.explained li { font-weight: 700; font-size: 20px; }
+  ul.points.explained small { font-weight: 400; font-size: 17px; line-height: 1.45; margin-top: 3px; color: var(--ink); opacity: .78; }
+  /* Alternatives: one readable row per design */
+  .alts { display: grid; gap: 8px; }
+  .alt { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line); align-items: start; }
+  .alt.here { border-color: var(--accent); background: var(--accent-bg); }
+  .alt h3 { font-size: 18px; line-height: 1.3; }
+  .alt p { margin: 0; font-size: 16.5px; line-height: 1.4; }
+  .alt .best { display: block; color: var(--muted); font-size: 15px; margin-top: 1px; }
+  .badge { display: inline-block; font: 700 12px/1 var(--f-body); padding: 4px 7px; border-radius: 5px; margin-top: 6px; letter-spacing: .03em; }
+  .badge.no { background: var(--err-bg); color: var(--err); }
+  .badge.yes { background: var(--ok-bg); color: var(--ok); }
+
+  .controls { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px; color: var(--muted); font-size: 14px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 14px; font-weight: 600; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .dots i.on { background: var(--accent); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>Polymorphic associations</h1>
+  <nav><a href="slides.html" aria-current="page">Slides</a><a href="index.html">Live demo</a></nav>
+</header>
+
+<div class="viewport"><div class="stage" id="stage">
+
+  <!-- 1. Title -->
+  <section class="slide" style="justify-content:center">
+    <div class="kicker">PostgreSQL · data modeling</div>
+    <h1>One table,<br>many parents</h1>
+    <p class="lead" style="margin-top:24px">Polymorphic associations: what they are, what they buy you, and what they cost. Then we break one, live.</p>
+  </section>
+
+  <!-- 2. The problem -->
+  <section class="slide">
+    <div class="kicker">The problem</div>
+    <h2>Users comment on products, posts <i>and</i> videos</h2>
+    <div class="parents">
+      <div class="pbox product">products</div><div class="pbox post">posts</div><div class="pbox video">videos</div>
+    </div>
+    <div class="arrows">↘ ↓ ↙</div>
+    <div class="parents"><div class="pbox comments">comments?</div></div>
+    <p class="lead" style="margin:28px auto 0;text-align:center">Three comment tables with identical columns? Three nullable FK columns?<br>Or <b>one table that remembers which kind of parent each row belongs to</b>?</p>
+  </section>
+
+  <!-- 3. Definition -->
+  <section class="slide">
+    <div class="kicker">Definition</div>
+    <h2>What is a polymorphic association?</h2>
+    <div class="cols" style="grid-template-columns:1.15fr 1fr;gap:36px">
+      <p style="font-size:21px;line-height:1.55;margin:0">A <b>polymorphic association</b> lets a single table reference rows in <b>several different parent tables</b>. One <code>comments</code> table can hold comments on <b>products, posts and videos</b>, without repeating the same columns in a separate comments table for each kind of parent. Instead of one foreign key column per possible parent, it uses <b>two columns</b>: <code>commentable_type</code> stores which kind of parent the comment belongs to (product, post or video), and <code>commentable_id</code> stores that parent's id. Together, the two values point to exactly one parent row. The pattern is common wherever one kind of record attaches to many kinds of entity, such as comments in content management systems, activity feeds and audit logs.</p>
+      <div>
+        <table class="data" style="font-size:17px">
+          <tr><th>id</th><th>commentable_type</th><th>commentable_id</th><th>body</th></tr>
+          <tr><td>1</td><td><span class="chip product">product</span></td><td>101</td><td>Great product</td></tr>
+          <tr><td>2</td><td><span class="chip post">post</span></td><td>55</td><td>Useful article</td></tr>
+          <tr><td>3</td><td><span class="chip video">video</span></td><td>88</td><td>Nice tutorial</td></tr>
+          <tr><td>5</td><td><span class="chip post">post</span></td><td>101</td><td>Agree with the top pick</td></tr>
+        </table>
+        <div class="callout" style="font-size:17px">Rows 1 and 5 both say <b>101</b>, but one is a product and one is a post. The id alone is not enough; the <b>pair</b> identifies the parent. Rails, Laravel, Django and Sequelize all support this pattern.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. The usual way: one table per kind (Design 1 in the live demo) -->
+  <section class="slide">
+    <div class="kicker">Without polymorphism</div>
+    <h2>The usual way: one comments table per kind</h2>
+    <div class="cols" style="grid-template-columns:1.15fr 1fr">
+      <pre class="code">CREATE TABLE product_comments (
+  id         BIGINT PRIMARY KEY,
+  product_id BIGINT NOT NULL
+             <span class="ok">REFERENCES products(id)</span>,
+  body       TEXT   NOT NULL
+);
+<span class="dim">-- post_comments  → REFERENCES posts(id)
+-- video_comments → REFERENCES videos(id)</span>
+
+INSERT INTO product_comments (product_id, body)
+VALUES (99999, 'Hi');
+<span class="dim">-- ERROR 23503: product 99999 does not exist</span></pre>
+      <ul class="points explained">
+        <li>Each table has a real foreign key<small>Postgres itself checks that the product, post or video exists. A comment can never point at nothing.</small></li>
+        <li>Deletes are protected too<small>Postgres refuses to delete a product that still has comments, or deletes them along with it if you ask for <code>ON DELETE CASCADE</code>.</small></li>
+        <li>The catch: three copies of the same thing<small>Same columns in three tables, and three sets of INSERT and SELECT queries. A fourth kind means a fourth table.</small></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5. The polymorphic way: one table (Design 2 in the live demo) -->
+  <section class="slide">
+    <div class="kicker">The polymorphic way</div>
+    <h2>One table instead of three</h2>
+    <div class="cols" style="grid-template-columns:1.25fr 1fr">
+      <pre class="code">CREATE TABLE comments (
+  id               BIGINT PRIMARY KEY,
+  user_id          BIGINT <span class="ok">REFERENCES users(id)</span>,
+  commentable_type TEXT   NOT NULL,
+  commentable_id   BIGINT NOT NULL, <span class="hl">-- no FK</span>
+  body             TEXT   NOT NULL,
+  CHECK (commentable_type
+         IN ('product','post','video'))
+);
+
+CREATE INDEX ON comments
+  (commentable_type, commentable_id, id DESC);</pre>
+      <ul class="points explained">
+        <li>Two columns replace the three tables<small><code>commentable_type</code> takes the place of the table name. <code>commentable_id</code> takes the place of product_id, post_id or video_id.</small></li>
+        <li>But <code>commentable_id</code> has no foreign key<small>A foreign key can only point at one table, so Postgres can't check this id. <code>('product', 99999)</code> is accepted.</small></li>
+        <li>The CHECK only checks the label<small>It makes sure the type is product, post or video. Which table that word means lives in application code.</small></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 6. Pros -->
+  <section class="slide">
+    <div class="kicker">Pros</div>
+    <h2>What you gain</h2>
+    <ul class="points pro">
+      <li>One table, one code path for comments on anything.<small>Write, moderate, notify and paginate once.</small></li>
+      <li>A new parent kind needs no new table or column.<small>Widen one CHECK and register the kind in code.</small></li>
+      <li>One composite index serves "comments for X" across every kind.</li>
+      <li>Cross-cutting features are natural: activity feeds, audit logs, attachments, tags.</li>
+      <li>First-class support in most ORMs, so it's familiar to the team.</li>
+    </ul>
+    <div style="margin-top:auto">
+      <a class="demo-link" href="index.html#new-kind">▶ Add a new kind, live</a>
+      <a class="demo-link" href="index.html#mixed-feed">▶ Read a mixed feed</a>
+    </div>
+  </section>
+
+  <!-- 7. Cons -->
+  <section class="slide">
+    <div class="kicker">Cons</div>
+    <h2>What you give up</h2>
+    <ul class="points con">
+      <li>No foreign key, so <b>orphans</b> are possible: insert for a missing parent, or delete a parent and leave its comments behind.</li>
+      <li>"Check it exists, then insert" in code <b>races</b> with concurrent deletes.<small>A transaction alone doesn't fix it; every writer must coordinate.</small></li>
+      <li>Mixed reads get clunky: Postgres can't <code>JOIN</code> on a column value, so you need one <code>LEFT JOIN</code> per kind.</li>
+      <li>No <code>ON DELETE CASCADE</code>: cleanup is your job.</li>
+    </ul>
+    <div style="margin-top:auto">
+      <a class="demo-link" href="index.html#orphan-insert">▶ Orphan insert</a>
+      <a class="demo-link" href="index.html#delete-parent">▶ Delete a parent</a>
+      <a class="demo-link" href="index.html#race">▶ The race</a>
+    </div>
+  </section>
+
+  <!-- 8. Trade-off -->
+  <section class="slide">
+    <div class="kicker">The trade-off</div>
+    <h2>Flexibility vs. integrity the database guarantees</h2>
+    <div class="scale">
+      <div class="gain">
+        <h3>You gain</h3>
+        <ul class="points explained">
+          <li>The schema stays the same as kinds grow<small>Adding a new thing to comment on, like sellers, needs no new comments table and no new column. You only allow one more value in <code>commentable_type</code>.</small></li>
+          <li>Shared code and features<small>Posting, editing, moderation and notifications are written once. Every kind of parent gets them for free.</small></li>
+          <li>One table, one index<small>All comments live in one place with one index on (type, id). "Comments for X" is the same fast query for every kind.</small></li>
+        </ul>
+      </div>
+      <div class="give">
+        <h3>You take on</h3>
+        <ul class="points explained">
+          <li>Checking that the parent exists<small>Postgres no longer does it for you. Your code must check before every insert, or comments pointing at nothing slip in.</small></li>
+          <li>Cleanup on delete, and timing<small>Deleting a product leaves its comments behind; you delete them yourself. A delete at the same moment as an insert can still leave an orphan.</small></li>
+          <li>Extra joins, allow-lists and tests<small>Showing parent names needs one LEFT JOIN per kind. You also keep the list of allowed types in code, and tests to prove it holds.</small></li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout" style="font-size:18px">Even a real foreign key only proves the parent <b>exists</b>, not that the user is <b>allowed</b> to comment on it. That permission check lives in code in every design.</div>
+  </section>
+
+  <!-- 9. Alternatives -->
+  <section class="slide">
+    <div class="kicker">Alternatives</div>
+    <h2 style="font-size:38px;margin-bottom:16px">Other ways to model "many parents"</h2>
+    <div class="alts">
+      <div class="alt">
+        <div><h3>1 · Type + id (polymorphic)</h3><span class="badge no">CHECKED BY YOUR CODE</span></div>
+        <p>What we've seen: one comments table with <code>commentable_type</code> and <code>commentable_id</code>. Adding a kind is easy, but Postgres can't check that the parent exists.<span class="best">Best when: many or growing kinds that all follow the same rules.</span></p>
+      </div>
+      <div class="alt">
+        <div><h3>2 · One column per kind</h3><span class="badge yes">REAL FOREIGN KEYS</span></div>
+        <p>One comments table with <code>product_id</code>, <code>post_id</code> and <code>video_id</code>, each a real foreign key. A CHECK makes sure exactly one of them is filled in. A new kind means a new column.<span class="best">Best when: a small list of kinds that rarely changes.</span></p>
+      </div>
+      <div class="alt here">
+        <div><h3>3 · A separate table per kind</h3><span class="badge yes">REAL FOREIGN KEYS</span></div>
+        <p><code>product_comments</code>, <code>post_comments</code>, <code>video_comments</code>, each with its own foreign key. Fully safe, and each kind can have its own rules, but a new kind means a new table and new queries. <b>This is the one in the live demo.</b><span class="best">Best when: the rules differ from kind to kind.</span></p>
+      </div>
+      <div class="alt">
+        <div><h3>4 · One shared parent table</h3><span class="badge yes">ONE REAL FOREIGN KEY</span></div>
+        <p>Products, posts and videos all get their id from a common table, say <code>commentables</code>. Comments then need just one foreign key, to that table.<span class="best">Best when: the kinds really are one family of things.</span></p>
+      </div>
+      <div class="alt">
+        <div><h3>5 · Comments + link tables</h3><span class="badge yes">REAL FOREIGN KEYS</span></div>
+        <p>Comments stay in one table with no parent column. Small link tables, like <code>product_comment_links</code>, connect each comment to its parent with real foreign keys.<span class="best">Best when: you want one comments table, but strict links.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. When to use -->
+  <section class="slide">
+    <div class="kicker">Choosing</div>
+    <h2>When is it the right call?</h2>
+    <div class="grid2">
+      <div class="box"><h3 style="color:var(--ok)">Good fit</h3>
+        <ul class="points pro explained">
+          <li>Many or growing parent kinds<small>If you keep adding things people can comment on, tag or like, one table saves you a new table every time.</small></li>
+          <li>Same rules for every kind<small>A comment on a product works exactly like a comment on a video, so one code path really does fit all.</small></li>
+          <li>A stray orphan does no harm<small>Activity logs, feeds and tags can live with a dangling row, or a nightly job cleans it up.</small></li>
+        </ul></div>
+      <div class="box"><h3 style="color:var(--err)">Think twice</h3>
+        <ul class="points con explained">
+          <li>An orphan is a real bug<small>An order line or payment pointing at nothing is lost money. You want Postgres itself to refuse it.</small></li>
+          <li>Rules differ by kind<small>If a seller review needs a rating and a product review needs a verified purchase, one shared table gets messy fast.</small></li>
+          <li>Screens that show parent details<small>Every list that shows the parent's name needs one LEFT JOIN per kind, instead of one plain JOIN.</small></li>
+        </ul></div>
+    </div>
+    <div class="callout" style="font-size:18px">Rule of thumb: if a missing parent would be a real bug, pick a design where Postgres checks it for you, with a real foreign key.</div>
+  </section>
+
+  <!-- 11. Demo -->
+  <section class="slide" style="justify-content:center;align-items:flex-start">
+    <div class="kicker">Live demo</div>
+    <h1>Let's break it.</h1>
+    <p class="lead" style="margin:20px 0 28px">Same actions against three separate tables with real foreign keys, and one polymorphic <code>comments</code> table. Real SQL, real Postgres.</p>
+    <a class="demo-link" style="font-size:20px;padding:12px 20px" href="index.html">Open the live demo →</a>
+  </section>
+
+</div></div>
+
+<div class="controls">
+  <button id="prev" aria-label="Previous slide">←</button>
+  <div class="dots" id="dots"></div>
+  <span id="count"></span>
+  <button id="next" aria-label="Next slide">→</button>
+</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.getElementById('stage');
+  let i = Math.min(Math.max((parseInt(location.hash.slice(1)) || 1) - 1, 0), slides.length - 1);
+  document.getElementById('dots').innerHTML = slides.map(() => '<i></i>').join('');
+  const dots = [...document.querySelectorAll('#dots i')];
+
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    document.getElementById('count').textContent = `${i + 1} / ${slides.length}`;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  function fit() {
+    const vp = stage.parentElement;
+    const s = Math.min(vp.clientWidth / 1320, vp.clientHeight / 750);
+    stage.style.transform = `scale(${s})`;
+  }
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  addEventListener('resize', fit);
+  fit(); show(i);
+</script>
+</body>
+</html>

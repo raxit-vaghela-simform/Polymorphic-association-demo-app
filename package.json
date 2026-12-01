@@ -1,0 +1,18 @@
+{
+  "name": "polymorphic-association-demo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal live demo of polymorphic associations in PostgreSQL, with a slideshow",
+  "type": "module",
+  "scripts": {
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:reset": "node src/reset.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

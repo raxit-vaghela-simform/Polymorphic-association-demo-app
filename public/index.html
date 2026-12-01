@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymorphic Demo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>
+  main { padding: 16px 20px 24px; max-width: 1600px; margin: 0 auto; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+  .card h2 { font-size: 15px; margin-bottom: 4px; }
+  .card h3 { font-size: 14px; margin-bottom: 8px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+  select, input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; padding: 7px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-weight: 600; }
+  .seg button[aria-pressed="true"][data-type="product"] { background: var(--product-bg); color: var(--product-ink); border-color: var(--product); }
+  .seg button[aria-pressed="true"][data-type="post"]    { background: var(--post-bg);    color: var(--post-ink);    border-color: var(--post); }
+  .seg button[aria-pressed="true"][data-type="video"]   { background: var(--video-bg);   color: var(--video-ink);   border-color: var(--video); }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 14px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tabs button { padding: 10px 18px; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 15px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab[hidden] { display: none; }
+
+  /* Both tabs: sidebar (form or scenarios) | the two design panels */
+  .pros { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+  .pros > aside { position: sticky; top: 12px; }
+  @media (max-width: 960px) { .pros { grid-template-columns: 1fr; } .pros > aside { position: static; } }
+
+  .scen { display: block; width: 100%; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .scen + .scen { border-top-color: var(--line); }
+  .scen:hover { background: var(--soft); }
+  .scen[aria-current="true"] { border-color: var(--accent); background: var(--accent-bg); }
+  .scen b { font-size: 14px; display: block; margin-top: 4px; }
+  .scen small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; line-height: 1.4; }
+
+  /* SQL log */
+  .log { background: var(--code-bg); color: var(--code-ink); border-radius: 14px; padding: 14px; height: 300px; overflow: auto; font: 500 12.5px/1.55 var(--f-mono); }
+  .log:empty::before { content: "Every SQL statement sent to Postgres shows up here."; color: var(--code-dim); }
+  .entry { padding: 7px 0; border-bottom: 1px dashed #ffffff1a; }
+  .entry:last-child { border-bottom: 0; }
+  .actor { display: inline-block; min-width: 104px; font-weight: 700; color: #93c5fd; }
+  .actor.POLY { color: #f9a8d4; } .actor.SEPARATE { color: #86efac; }
+  .entry.note { color: var(--code-dim); font-style: italic; font-family: var(--f-body); font-size: 13px; }
+  .entry.title { color: #fff; font-weight: 700; font-style: normal; }
+  .entry.verdict { font-family: var(--f-body); font-size: 13.5px; font-style: normal; }
+  .entry pre { margin: 4px 0 2px; white-space: pre-wrap; }
+  .res.ok { color: #4fcf9a; } .res.err { color: #ff7d92; }
+
+  /* Design panels: a header with a Tables/Query switch, and a body showing one of the two */
+  .panel { display: flex; flex-direction: column; }
+  .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .panel-head h2 { font-size: 15px; }
+  .panel-head p { margin: 0; color: var(--muted); font-size: 12.5px; flex: 1; min-width: 200px; }
+  .switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .switch button { padding: 5px 12px; border: 0; background: var(--bg); color: var(--muted); font-weight: 600; font-size: 13px; }
+  .switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .panel .view[hidden] { display: none; }
+  .panel .log { height: auto; min-height: 0; max-height: none; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .three .card { padding: 12px; box-shadow: none; }
+
+  /* Both tabs: design 1 on top, design 2 below */
+  .slot-d1 .view { max-height: 330px; overflow: auto; }
+  .slot-d2 { margin-top: 16px; }
+  .slot-d2 .view { max-height: 420px; overflow: auto; }
+  .slot-d2 .log { min-height: 200px; }
+  @media (max-width: 1100px) { .three { grid-template-columns: 1fr; } }
+
+  /* Tab 3: performance trade-offs, plain text */
+  .perf { max-width: 900px; font-size: 15px; line-height: 1.55; }
+  .perf h3 { font-size: 16px; margin: 22px 0 6px; }
+  .perf h3:first-child { margin-top: 4px; }
+  .perf h3 span { font-weight: 400; color: var(--muted); }
+  .perf ul { margin: 0; padding-left: 22px; }
+  .perf li { margin: 2px 0; }
+  .perf li.result { color: var(--accent); }
+
+  /* Scenario outcome, shown in each panel header (Tab 2) */
+  .outcome { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 8px; background: var(--soft); }
+  .outcome.good { background: var(--ok-bg); color: var(--ok); }
+  .outcome.bad  { background: var(--err-bg); color: var(--err); }
+  .outcome[hidden] { display: none; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th.key { color: var(--accent); }
+  tr.orphan td { background: var(--err-bg); color: var(--err); }
+  tr.match td { background: var(--accent-bg); }
+  tr.fresh td { animation: fresh 2s ease-out; }
+  @keyframes fresh { from { background: #facc1555; } }
+  .fk { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: 1px; }
+  .fk.no { background: var(--err-bg); color: var(--err); }
+  .fk.yes { background: var(--ok-bg); color: var(--ok); }
+  .empty-row td { color: var(--faint); font-style: italic; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>Polymorphic associations · live</h1>
+  <nav><a href="slides.html">Slides</a><a href="index.html" aria-current="page">Live demo</a></nav>
+  <button class="btn" id="reset" title="Re-run schema.sql + seed.sql">Reset data</button>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="comment" aria-selected="true">Add a comment</button>
+    <button role="tab" data-tab="pros" aria-selected="false">Pros &amp; cons</button>
+    <button role="tab" data-tab="perf" aria-selected="false">Performance trade-offs</button>
+  </div>
+
+  <!-- Tab 1: write / read a comment -->
+  <section class="tab" id="tab-comment">
+    <div class="pros">
+      <aside class="card">
+        <h2>Write a comment</h2>
+        <p class="hint">Calls <code>POST /api/<b id="hint-type">product</b>/:id/comments</code> and saves it with both designs.</p>
+        <div class="seg" id="types">
+          <button data-type="product" aria-pressed="true">product</button>
+          <button data-type="post" aria-pressed="false">post</button>
+          <button data-type="video" aria-pressed="false">video</button>
+        </div>
+        <label for="parent">Which one?</label>
+        <select id="parent"></select>
+        <label for="body">Comment</label>
+        <input id="body" value="Looks great!" maxlength="500">
+        <div class="row">
+          <button class="btn primary" id="post">Post comment</button>
+          <button class="btn" id="read">Read its comments</button>
+        </div>
+      </aside>
+      <div>
+        <div class="slot-d1"></div>
+        <div class="slot-d2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: pros & cons scenarios -->
+  <section class="tab" id="tab-pros" hidden>
+    <div class="pros">
+      <aside class="card">
+        <h2>Pros &amp; cons</h2>
+        <p class="hint">Click one. It runs real SQL on both designs.</p>
+        <div id="scenarios"></div>
+      </aside>
+      <div>
+        <div class="slot-d1"></div>
+        <div class="slot-d2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: performance trade-offs, plain text -->
+  <section class="tab" id="tab-perf" hidden>
+    <div class="perf">
+      <h3>1. Show the comments on one product page <span>(for example the Laptop page, 20 at a time)</span></h3>
+      <ul>
+        <li>This is the most common query in a real app.</li>
+        <li><b>Polymorphic:</b> "give me comments where type = product and id = 101." The index finds them quickly.</li>
+        <li><b>Separate tables:</b> "give me comments from <code>product_comments</code> where product_id = 101." Also quick.</li>
+        <li class="result"><b>Result:</b> same speed. Even with millions of comments, as long as the index exists.</li>
+      </ul>
+
+      <h3>2. Post a new comment</h3>
+      <ul>
+        <li><b>Polymorphic:</b> 2 steps: our code checks the product exists, then inserts.</li>
+        <li><b>Separate tables:</b> 1 step: insert, and the foreign key checks inside Postgres.</li>
+        <li class="result"><b>Result:</b> almost the same speed. Polymorphic does one tiny extra query.</li>
+      </ul>
+
+      <h3>3. Show all comments everywhere, with what they belong to <span>(an admin page or a "latest activity" feed)</span></h3>
+      <ul>
+        <li><b>Polymorphic:</b> one table, but it must join products, posts and videos to get the names.</li>
+        <li><b>Separate tables:</b> read three tables and stack them with UNION ALL.</li>
+        <li class="result"><b>Result:</b> both get heavier as you add more kinds. Neither is free.</li>
+      </ul>
+
+      <h3>4. Search all comments for a word <span>(for example "refund")</span></h3>
+      <ul>
+        <li><b>Polymorphic:</b> search one table.</li>
+        <li><b>Separate tables:</b> run the same search on every table.</li>
+        <li class="result"><b>Result:</b> polymorphic is simpler.</li>
+      </ul>
+
+      <h3>5. When the table becomes huge <span>(hundreds of millions of rows)</span></h3>
+      <ul>
+        <li><b>Polymorphic:</b> one giant table. Fix it by splitting it by type internally, which Postgres calls partitioning.</li>
+        <li><b>Separate tables:</b> already split.</li>
+        <li class="result"><b>Result:</b> separate tables are naturally easier at very large size.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Shared pieces: moved into the active tab by app.js -->
+  <div hidden>
+    <!-- Design 1 panel: its three tables, or its own queries -->
+    <div class="panel" id="d1">
+      <div class="panel-head">
+        <h2>Design 1 · Separate tables</h2>
+        <p>one table per kind, real foreign keys</p>
+        <span class="outcome" hidden></span>
+        <div class="switch">
+          <button data-view="tables" aria-pressed="true">Tables</button>
+          <button data-view="query" aria-pressed="false">Query</button>
+        </div>
+      </div>
+      <div class="view" data-view="tables">
+        <div class="three">
+          <div class="card"><h3><code>product_comments</code></h3><div class="tablewrap"><table id="t-product"></table></div></div>
+          <div class="card"><h3><code>post_comments</code></h3><div class="tablewrap"><table id="t-post"></table></div></div>
+          <div class="card"><h3><code>video_comments</code></h3><div class="tablewrap"><table id="t-video"></table></div></div>
+        </div>
+      </div>
+      <div class="view log" data-view="query" id="log-d1" hidden></div>
+    </div>
+
+    <!-- Design 2 panel: the comments table, or its own queries -->
+    <div class="panel" id="d2">
+      <div class="panel-head">
+        <h2>Design 2 · Polymorphic</h2>
+        <p>one table, <code>commentable_type</code> + <code>commentable_id</code>, no foreign key</p>
+        <span class="outcome" hidden></span>
+        <div class="switch">
+          <button data-view="tables" aria-pressed="true">Table</button>
+          <button data-view="query" aria-pressed="false">Query</button>
+        </div>
+      </div>
+      <div class="view card" data-view="tables"><h3><code>comments</code></h3><div class="tablewrap"><table id="t-poly"></table></div></div>
+      <div class="view log" data-view="query" id="log-d2" hidden></div>
+    </div>
+  </div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

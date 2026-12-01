@@ -1,0 +1,31 @@
+# Everything the demo needs. Run:  docker compose up --build   then open http://localhost:3000
+# PgAdmin: host localhost, port 5435, db polymorphic_demo, user demo, password demo.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: polymorphic_demo
+    ports:
+      - "5435:5432"   # 5435 so it won't clash with a local Postgres on 5432
+    volumes:
+      # Postgres runs these once, on first start: create the tables, then add sample data.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d polymorphic_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://demo:demo@db:5432/polymorphic_demo
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
